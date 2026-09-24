@@ -232,5 +232,18 @@ OTHER
   </div>
 
   <script src="/app.js" type="module"></script>
+
+  <!-- Vercel Web Analytics. This site has no bundler, so it uses the plain-HTML
+       form from vercel.com/docs/analytics/custom-events: the `va` shim queues
+       events until script.js loads and drains the queue. Both URLs are
+       same-origin (/_vercel/insights/*), so no CSP or connect-src change is
+       needed. Until Web Analytics is switched on for the `slidetackled` project
+       in Vercel, script.js is a no-op and nothing is collected. -->
+  <script>
+    window.va = window.va || function () {
+      (window.vaq = window.vaq || []).push(arguments);
+    };
+  </script>
+  <script defer src="/_vercel/insights/script.js"></script>
 </body>
 </html>
