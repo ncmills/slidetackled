@@ -1,5 +1,6 @@
 import { kv } from './_redis.js';
 import { json, readBody, clientIp, rateLimit } from './_util.js';
+import { planVote } from './_vote_ops.js';
 
 const VALID_MODES = new Set(['archive', 'capstone', 'community']);
 const VALID_DIRS = new Set(['up', 'down']);
@@ -23,23 +24,31 @@ export default async function handler(req, res) {
   const ok = await rateLimit(kv, `slidetackled:rl:vote:${ip}:${hourBucket()}`, { limit: 200, windowSec: 3600 });
   if (!ok) return json(res, 429, { error: 'too many votes' });
 
-  // Server does NOT try to dedup by IP (toy site). Client-side localStorage is the only guard.
-  // If the user votes twice, we count twice — fine.
-  const voteKey = `slidetackled:v:${dir}:${mode}:${idx}`;
-  const otherKey = `slidetackled:v:${dir === 'up' ? 'down' : 'up'}:${mode}:${idx}`;
+  // Server does NOT try to dedup by IP (toy site). The client sends `prev`
+  // (its localStorage vote for this toast) so a switch can remove the old vote.
+  const plan = planVote(body.prev, dir);
+  const upKey = `slidetackled:v:up:${mode}:${idx}`;
+  const downKey = `slidetackled:v:down:${mode}:${idx}`;
   const idxSet = `slidetackled:voted-idx:${mode}`;
 
-  const [newCount, otherCount] = await Promise.all([
-    kv.incr(voteKey),
-    kv.get(otherKey).then(v => Number(v) || 0),
-    kv.sadd(idxSet, String(idx)),
-  ]);
+  if (plan.noop) {
+    const [up, down] = await Promise.all([kv.get(upKey), kv.get(downKey)]);
+    return json(res, 200, { mode, idx, up: Number(up) || 0, down: Number(down) || 0 });
+  }
+
+  const ops = [kv.incr(`slidetackled:v:${plan.incr}:${mode}:${idx}`), kv.sadd(idxSet, String(idx))];
+  if (plan.decr) {
+    const prevKey = `slidetackled:v:${plan.decr}:${mode}:${idx}`;
+    ops.push(kv.decr(prevKey).then(n => (Number(n) < 0 ? kv.set(prevKey, 0) : n)));
+  }
+  await Promise.all(ops);
+  const [up, down] = await Promise.all([kv.get(upKey), kv.get(downKey)]);
 
   return json(res, 200, {
     mode,
     idx,
-    up: dir === 'up' ? Number(newCount) : otherCount,
-    down: dir === 'down' ? Number(newCount) : otherCount,
+    up: Number(up) || 0,
+    down: Number(down) || 0,
   });
 }
 

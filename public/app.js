@@ -270,12 +270,12 @@ async function fetchVotesBulk() {
   renderFooter();
 }
 
-async function sendVote(idx, dir) {
+async function sendVote(idx, dir, prev) {
   try {
     const res = await fetch('/api/vote', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ mode: 'archive', idx, dir }),
+      body: JSON.stringify({ mode: 'archive', idx, dir, prev: prev || null }),
     });
     if (!res.ok) return null;
     return await res.json();
@@ -297,7 +297,7 @@ async function onVote(dir) {
 
   play('vote');
 
-  const result = await sendVote(idx, dir);
+  const result = await sendVote(idx, dir, existing);
   if (result && typeof result.up === 'number') {
     state.votes[idx] = { up: result.up, down: result.down };
     updateVoteUI();

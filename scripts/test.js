@@ -67,6 +67,15 @@ checkNoHeadersOrEmpties(archive, 'archive');
 assert(config && typeof config === 'object', 'config.json parses');
 assert(config && config.EASTER_EGGS && typeof config.EASTER_EGGS === 'object', 'config has EASTER_EGGS');
 
+// Vote switch: the old side must be removed, a repeat on the same side is a no-op.
+const { planVote } = await import('../api/_vote_ops.js');
+const sw = planVote('up', 'down');
+assert(sw.incr === 'down' && sw.decr === 'up' && !sw.noop, 'vote switch up->down adds down and removes up');
+const same = planVote('down', 'down');
+assert(same.noop === true, 'repeat vote on same side is a no-op');
+const first = planVote(null, 'up');
+assert(first.incr === 'up' && first.decr === null && !first.noop, 'first vote adds without removing');
+
 console.log('────────────────────────');
 if (failures > 0) {
   console.log(`${failures} failure(s)`);
