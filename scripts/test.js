@@ -76,6 +76,11 @@ assert(same.noop === true, 'repeat vote on same side is a no-op');
 const first = planVote(null, 'up');
 assert(first.incr === 'up' && first.decr === null && !first.noop, 'first vote adds without removing');
 
+// Every page needs exactly one H1 (real-user script 1, item 9). Guard against it going missing.
+const indexHtml = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+const h1Count = (indexHtml.match(/<h1[\s>]/g) || []).length;
+assert(h1Count === 1, `public/index.html has exactly one <h1> (got ${h1Count})`);
+
 console.log('────────────────────────');
 if (failures > 0) {
   console.log(`${failures} failure(s)`);
